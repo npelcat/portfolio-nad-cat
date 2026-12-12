@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   ECO2MIX_URL,
-  getEco2mixSnapshot,
+  getDelayHours,
+  getEco2mixData,
+  toDaySeries,
   toSnapshot,
   type Eco2mixRecord,
 } from "./eco2mix";
+
+// 25 minutes after the record used in most tests: a normal RTE delay.
+const NOW = new Date("2026-12-04T14:40:00Z");
 
 // Simple values: the production total is 1000 MW, so each MW value is also a per mille.
 function completeRecord(overrides: Partial<Eco2mixRecord> = {}): Eco2mixRecord {
@@ -129,11 +134,60 @@ describe("toSnapshot", () => {
   });
 });
 
+describe("toDaySeries", () => {
+  it("skips the rows without consumption", () => {
+    const series = toDaySeries([
+      emptyRecord("2026-12-04T14:30:00+00:00"),
+      completeRecord(),
+    ]);
+
+    expect(series).toEqual([
+      { measuredAt: "2026-12-04T14:15:00+00:00", consumptionMw: 900 },
+    ]);
+  });
+
+  it("returns the points oldest first, without changing its input", () => {
+    const records = [
+      completeRecord({ date_heure: "2026-12-04T14:15:00+00:00" }),
+      completeRecord({ date_heure: "2026-12-04T14:00:00+00:00" }),
+      completeRecord({ date_heure: "2026-12-04T13:45:00+00:00" }),
+    ];
+
+    const times = toDaySeries(records).map((point) => point.measuredAt);
+
+    expect(times).toEqual([
+      "2026-12-04T13:45:00+00:00",
+      "2026-12-04T14:00:00+00:00",
+      "2026-12-04T14:15:00+00:00",
+    ]);
+    expect(records[0].date_heure).toBe("2026-12-04T14:15:00+00:00");
+  });
+});
+
+describe("getDelayHours", () => {
+  const measuredAt = "2026-12-04T14:00:00+00:00";
+
+  it.each([59, 60])("returns null after %i minutes", (minutes) => {
+    const now = new Date(Date.parse(measuredAt) + minutes * 60_000);
+
+    expect(getDelayHours(measuredAt, now)).toBeNull();
+  });
+
+  it.each([
+    [61, 1],
+    [200, 3],
+  ])("after %i minutes, returns %i hours", (minutes, hours) => {
+    const now = new Date(Date.parse(measuredAt) + minutes * 60_000);
+
+    expect(getDelayHours(measuredAt, now)).toBe(hours);
+  });
+});
+
 function jsonResponse(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), { status });
 }
 
-describe("getEco2mixSnapshot", () => {
+describe("getEco2mixData", () => {
   const fetchMock = vi.fn();
 
   beforeEach(() => {
@@ -148,27 +202,39 @@ describe("getEco2mixSnapshot", () => {
     vi.restoreAllMocks();
   });
 
-  it("returns the snapshot for a valid response, with the API date format", async () => {
+  it("returns the snapshot and the series, with the API date format", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
-        total_count: 2,
-        results: [emptyRecord("2026-12-04T14:30:00+00:00"), completeRecord()],
+        total_count: 3,
+        results: [
+          emptyRecord("2026-12-04T14:30:00+00:00"),
+          completeRecord(),
+          completeRecord({ date_heure: "2026-12-04T14:00:00+00:00", consommation: 880 }),
+        ],
       }),
     );
 
-    const result = await getEco2mixSnapshot();
+    const result = await getEco2mixData(NOW);
 
     expect(result).toMatchObject({
       ok: true,
-      data: { measuredAt: "2026-12-04T14:15:00+00:00", consumptionMw: 900 },
+      data: {
+        snapshot: { measuredAt: "2026-12-04T14:15:00+00:00", consumptionMw: 900 },
+        series: [
+          { measuredAt: "2026-12-04T14:00:00+00:00", consumptionMw: 880 },
+          { measuredAt: "2026-12-04T14:15:00+00:00", consumptionMw: 900 },
+        ],
+      },
     });
   });
 
-  it("asks for a 15 minute cache and sets a timeout signal", async () => {
+  it("asks for 24 hours, a 15 minute cache and a timeout signal", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ results: [completeRecord()] }));
 
-    await getEco2mixSnapshot();
+    await getEco2mixData(NOW);
 
+    expect(new URL(ECO2MIX_URL).searchParams.get("limit")).toBe("96");
+    expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock).toHaveBeenCalledWith(
       ECO2MIX_URL,
       expect.objectContaining({
@@ -178,6 +244,69 @@ describe("getEco2mixSnapshot", () => {
     );
   });
 
+  describe("when the cached record is more than one hour old", () => {
+    const oldRecord = completeRecord({ date_heure: "2026-12-04T10:00:00+00:00" });
+    const freshRecord = completeRecord({ date_heure: "2026-12-04T14:15:00+00:00" });
+
+    it("asks RTE again without cache and uses the fresh data", async () => {
+      const timeoutSpy = vi.spyOn(AbortSignal, "timeout");
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({ results: [oldRecord] }))
+        .mockResolvedValueOnce(jsonResponse({ results: [freshRecord] }));
+
+      const result = await getEco2mixData(NOW);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(timeoutSpy.mock.calls).toEqual([[5000], [2000]]);
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        ECO2MIX_URL,
+        expect.objectContaining({
+          cache: "no-store",
+          signal: expect.any(AbortSignal),
+        }),
+      );
+      expect(result).toMatchObject({
+        ok: true,
+        data: { snapshot: { measuredAt: "2026-12-04T14:15:00+00:00" } },
+      });
+    });
+
+    it("keeps the cached data when the new call fails", async () => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({ results: [oldRecord] }))
+        .mockRejectedValueOnce(new TypeError("fetch failed"));
+
+      const result = await getEco2mixData(NOW);
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(result).toMatchObject({
+        ok: true,
+        data: { snapshot: { measuredAt: "2026-12-04T10:00:00+00:00" } },
+      });
+    });
+
+    it("keeps the cached data when the new call returns a 500", async () => {
+      fetchMock
+        .mockResolvedValueOnce(jsonResponse({ results: [oldRecord] }))
+        .mockResolvedValueOnce(jsonResponse({}, 500));
+
+      const result = await getEco2mixData(NOW);
+
+      expect(result).toMatchObject({
+        ok: true,
+        data: { snapshot: { measuredAt: "2026-12-04T10:00:00+00:00" } },
+      });
+    });
+  });
+
+  it("does not call RTE again when the first call fails", async () => {
+    fetchMock.mockRejectedValue(new TypeError("fetch failed"));
+
+    await getEco2mixData(NOW);
+
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ["a wrong field type", { results: [{ ...completeRecord(), nucleaire: "500" }] }],
     ["no results array", { error_code: "InvalidRESTParameterError" }],
@@ -185,13 +314,13 @@ describe("getEco2mixSnapshot", () => {
   ])("returns 'invalid' for %s", async (_, body) => {
     fetchMock.mockResolvedValue(jsonResponse(body));
 
-    expect(await getEco2mixSnapshot()).toEqual({ ok: false, reason: "invalid" });
+    expect(await getEco2mixData(NOW)).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("returns 'invalid' when the body is not JSON", async () => {
     fetchMock.mockResolvedValue(new Response("<html>Maintenance</html>"));
 
-    expect(await getEco2mixSnapshot()).toEqual({ ok: false, reason: "invalid" });
+    expect(await getEco2mixData(NOW)).toEqual({ ok: false, reason: "invalid" });
   });
 
   it("returns 'empty' when no row is complete", async () => {
@@ -199,19 +328,19 @@ describe("getEco2mixSnapshot", () => {
       jsonResponse({ results: [emptyRecord("2026-12-04T14:30:00+00:00")] }),
     );
 
-    expect(await getEco2mixSnapshot()).toEqual({ ok: false, reason: "empty" });
+    expect(await getEco2mixData(NOW)).toEqual({ ok: false, reason: "empty" });
   });
 
   it("returns 'http' for a 500 status", async () => {
     fetchMock.mockResolvedValue(jsonResponse({}, 500));
 
-    expect(await getEco2mixSnapshot()).toEqual({ ok: false, reason: "http" });
+    expect(await getEco2mixData(NOW)).toEqual({ ok: false, reason: "http" });
   });
 
   it("returns 'network' when fetch fails", async () => {
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
 
-    expect(await getEco2mixSnapshot()).toEqual({ ok: false, reason: "network" });
+    expect(await getEco2mixData(NOW)).toEqual({ ok: false, reason: "network" });
   });
 
   it("returns 'timeout' when the request takes too long", async () => {
@@ -219,6 +348,6 @@ describe("getEco2mixSnapshot", () => {
       new DOMException("The operation timed out.", "TimeoutError"),
     );
 
-    expect(await getEco2mixSnapshot()).toEqual({ ok: false, reason: "timeout" });
+    expect(await getEco2mixData(NOW)).toEqual({ ok: false, reason: "timeout" });
   });
 });

@@ -1,37 +1,23 @@
+import ConsumptionChart from "@/components/ConsumptionChart";
 import Section from "@/components/ui/Section";
-import type { Eco2mixSnapshot } from "@/lib/eco2mix";
+import { getDelayHours, type Eco2mixData } from "@/lib/eco2mix";
+import {
+  formatGigawatts,
+  formatInteger,
+  formatParisDateTime,
+  formatPercent,
+} from "@/lib/format";
 
 const RTE_URL =
   "https://www.rte-france.com/donnees-publications/eco2mix-donnees-temps-reel";
 
-// The server runs in UTC (Vercel), so the time zone must be explicit.
-const parisDateTime = new Intl.DateTimeFormat("fr-FR", {
-  timeZone: "Europe/Paris",
-  dateStyle: "long",
-  timeStyle: "short",
-});
-const oneDecimal = new Intl.NumberFormat("fr-FR", {
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-const integer = new Intl.NumberFormat("fr-FR");
-const percentFormat = new Intl.NumberFormat("fr-FR", {
-  style: "percent",
-  minimumFractionDigits: 1,
-  maximumFractionDigits: 1,
-});
-
-// Shares are stored as 0-100, but the "percent" style expects a fraction (0-1).
-function formatPercent(value: number) {
-  return percentFormat.format(value / 100);
-}
-
 type EnergyOverviewProps = {
-  snapshot: Eco2mixSnapshot | null;
+  data: Eco2mixData | null;
+  now: Date;
 };
 
-export default function EnergyOverview({ snapshot }: EnergyOverviewProps) {
-  if (!snapshot) {
+export default function EnergyOverview({ data, now }: EnergyOverviewProps) {
+  if (!data) {
     return (
       <Section id="donnees" title="Données">
         <p className="max-w-2xl">
@@ -52,14 +38,15 @@ export default function EnergyOverview({ snapshot }: EnergyOverviewProps) {
     );
   }
 
+  const { snapshot, series } = data;
+  const delayHours = getDelayHours(snapshot.measuredAt, now);
+  const sources = snapshot.sources.toSorted((a, b) => b.percent - a.percent);
+
   const keyFigures = [
-    {
-      label: "Consommation",
-      value: `${oneDecimal.format(snapshot.consumptionMw / 1000)} GW`,
-    },
+    { label: "Consommation", value: formatGigawatts(snapshot.consumptionMw) },
     {
       label: "Intensité carbone",
-      value: `${integer.format(snapshot.co2GramsPerKwh)} g CO₂/kWh`,
+      value: `${formatInteger(snapshot.co2GramsPerKwh)} g CO₂/kWh`,
     },
     {
       label: "Production bas carbone",
@@ -70,14 +57,20 @@ export default function EnergyOverview({ snapshot }: EnergyOverviewProps) {
   return (
     <>
       <Section id="chiffres" title="Chiffres clés">
-        <p className="mb-8 text-sm text-fg-muted">
+        <p className="text-sm text-fg-muted">
           Relevé du{" "}
           <time dateTime={snapshot.measuredAt}>
-            {parisDateTime.format(new Date(snapshot.measuredAt))}
+            {formatParisDateTime(snapshot.measuredAt)}
           </time>{" "}
           (heure de Paris)
         </p>
-        <dl className="grid gap-8 sm:grid-cols-3">
+        {delayHours !== null && (
+          <p className="mt-3 border-l-2 border-accent pl-3 text-sm">
+            Les données de RTE ont du retard : dernier relevé il y a{" "}
+            {delayHours}&nbsp;h.
+          </p>
+        )}
+        <dl className="mt-8 grid gap-8 sm:grid-cols-3">
           {keyFigures.map((figure) => (
             <div key={figure.label}>
               <dt className="text-sm text-fg-muted">{figure.label}</dt>
@@ -89,34 +82,44 @@ export default function EnergyOverview({ snapshot }: EnergyOverviewProps) {
         </dl>
       </Section>
 
+      <Section id="consommation" title="Consommation sur 24 heures">
+        <ConsumptionChart series={series} />
+      </Section>
+
       <Section id="production" title="Production par filière">
         <table
           aria-labelledby="production-title"
-          className="w-full max-w-xl text-left text-sm"
+          className="w-full max-w-2xl text-left text-sm"
         >
           <thead className="text-fg-muted">
             <tr className="border-b border-line">
-              <th scope="col" className="py-2 font-normal">
+              <th scope="col" className="w-full py-2 font-normal">
                 Filière
               </th>
-              <th scope="col" className="py-2 text-right font-normal">
+              <th scope="col" className="py-2 pl-4 text-right font-normal">
                 Puissance
               </th>
-              <th scope="col" className="py-2 text-right font-normal">
+              <th scope="col" className="py-2 pl-4 text-right font-normal">
                 Part
               </th>
             </tr>
           </thead>
           <tbody>
-            {snapshot.sources.map((source) => (
+            {sources.map((source) => (
               <tr key={source.key} className="border-b border-line">
-                <th scope="row" className="py-2 font-normal">
+                <th scope="row" className="py-3 font-normal">
                   {source.label}
+                  {/* Decorative: the share is already written in the last column. */}
+                  <span
+                    aria-hidden="true"
+                    className="animate-grow-x mt-2 block h-1 rounded-full bg-accent"
+                    style={{ width: `${source.percent}%` }}
+                  />
                 </th>
-                <td className="py-2 text-right font-mono">
-                  {`${integer.format(source.megawatts)} MW`}
+                <td className="whitespace-nowrap py-3 pl-4 text-right align-top font-mono">
+                  {`${formatInteger(source.megawatts)} MW`}
                 </td>
-                <td className="py-2 text-right font-mono">
+                <td className="whitespace-nowrap py-3 pl-4 text-right align-top font-mono">
                   {formatPercent(source.percent)}
                 </td>
               </tr>

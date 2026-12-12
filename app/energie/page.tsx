@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
+import { Suspense } from "react";
 import EnergyOverview from "@/components/EnergyOverview";
 import Footer from "@/components/Footer";
-import { getEco2mixSnapshot } from "@/lib/eco2mix";
+import Section from "@/components/ui/Section";
+import { getEco2mixData } from "@/lib/eco2mix";
 
 export const metadata: Metadata = {
   title: "Électricité en France, en direct",
@@ -13,12 +15,29 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function EnergyPage() {
-  // Renders at request time, so the build never depends on the API.
-  // The fetch itself stays cached for 15 minutes.
+// Renders at request time, so the build never depends on the API.
+// The fetch itself stays cached for 15 minutes.
+async function EnergyData() {
   await connection();
-  const result = await getEco2mixSnapshot();
+  const now = new Date();
+  const result = await getEco2mixData(now);
 
+  return <EnergyOverview data={result.ok ? result.data : null} now={now} />;
+}
+
+function EnergyLoading() {
+  return (
+    // Close to the height of the loaded sections (~1 850 px on mobile and desktop),
+    // so the footer does not jump when the data arrives.
+    <div className="min-h-[116rem]">
+      <Section id="chargement" title="Données">
+        <p className="text-sm text-fg-muted">Chargement des données de RTE…</p>
+      </Section>
+    </div>
+  );
+}
+
+export default function EnergyPage() {
   return (
     <>
       <main id="main">
@@ -38,7 +57,10 @@ export default async function EnergyPage() {
             de RTE.
           </p>
         </div>
-        <EnergyOverview snapshot={result.ok ? result.data : null} />
+        {/* The title shows at once; only the data sections wait for RTE. */}
+        <Suspense fallback={<EnergyLoading />}>
+          <EnergyData />
+        </Suspense>
       </main>
       <Footer />
     </>

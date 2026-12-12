@@ -93,10 +93,33 @@ export function toSnapshot(records: Eco2mixRecord[]): Eco2mixSnapshot | null {
   return null;
 }
 
+export type ConsumptionPoint = { measuredAt: string; consumptionMw: number };
+
+// Oldest first, ready to draw. Expects records sorted newest first, like toSnapshot.
+export function toDaySeries(records: Eco2mixRecord[]): ConsumptionPoint[] {
+  return records
+    .flatMap((record) =>
+      record.consommation === null
+        ? []
+        : [{ measuredAt: record.date_heure, consumptionMw: record.consommation }],
+    )
+    .reverse();
+}
+
+const ONE_HOUR_MS = 60 * 60 * 1000;
+
+// Returns null while the data is less than one hour old (RTE publishes with ~30 min delay).
+export function getDelayHours(measuredAt: string, now: Date): number | null {
+  const delayMs = now.getTime() - Date.parse(measuredAt);
+  return delayMs > ONE_HOUR_MS ? Math.floor(delayMs / ONE_HOUR_MS) : null;
+}
+
 const API_URL =
   "https://odre.opendatasoft.com/api/explore/v2.1/catalog/datasets/eco2mix-national-tr/records";
 const REVALIDATE_SECONDS = 900;
 const TIMEOUT_MS = 5000;
+// Shorter: if the API hangs, every visit makes this call, and cached data is already there.
+const RETRY_TIMEOUT_MS = 2000;
 
 const query = new URLSearchParams({
   select: [
@@ -108,16 +131,21 @@ const query = new URLSearchParams({
   // The dataset already holds tomorrow's quarter-hours, with empty values.
   where: "consommation is not null",
   order_by: "date_heure desc",
-  // A small margin in case the newest measured row is not complete yet.
-  limit: "4",
+  // 24 hours of quarter-hours, the most one call can return (max 100).
+  limit: "96",
 });
 
 export const ECO2MIX_URL = `${API_URL}?${query}`;
 
 export type Eco2mixFailure = "network" | "timeout" | "http" | "invalid" | "empty";
 
+export type Eco2mixData = {
+  snapshot: Eco2mixSnapshot;
+  series: ConsumptionPoint[];
+};
+
 export type Eco2mixResult =
-  | { ok: true; data: Eco2mixSnapshot }
+  | { ok: true; data: Eco2mixData }
   | { ok: false; reason: Eco2mixFailure };
 
 function fail(reason: Eco2mixFailure, detail?: unknown): Eco2mixResult {
@@ -134,13 +162,15 @@ function isTimeout(error: unknown) {
   return error instanceof DOMException && error.name === "TimeoutError";
 }
 
-// Never throws: the page must render even when the API is down.
-export async function getEco2mixSnapshot(): Promise<Eco2mixResult> {
+async function requestData(
+  cacheOptions: RequestInit,
+  timeoutMs: number,
+): Promise<Eco2mixResult> {
   let response: Response;
   try {
     response = await fetch(ECO2MIX_URL, {
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      next: { revalidate: REVALIDATE_SECONDS },
+      ...cacheOptions,
+      signal: AbortSignal.timeout(timeoutMs),
     });
   } catch (error) {
     return fail(isTimeout(error) ? "timeout" : "network", error);
@@ -162,5 +192,25 @@ export async function getEco2mixSnapshot(): Promise<Eco2mixResult> {
   const snapshot = toSnapshot(parsed.data.results);
   if (!snapshot) return fail("empty");
 
-  return { ok: true, data: snapshot };
+  return {
+    ok: true,
+    data: { snapshot, series: toDaySeries(parsed.data.results) },
+  };
+}
+
+// Never throws: the page must render even when the API is down.
+export async function getEco2mixData(now: Date): Promise<Eco2mixResult> {
+  const cached = await requestData(
+    { next: { revalidate: REVALIDATE_SECONDS } },
+    TIMEOUT_MS,
+  );
+  if (!cached.ok || getDelayHours(cached.data.snapshot.measuredAt, now) === null) {
+    return cached;
+  }
+
+  // After a quiet period, the cache serves an old entry while it refreshes in
+  // the background. Ask RTE directly, so a delay shown on the page is a real one.
+  // "no-store" neither reads nor overwrites the cached entry.
+  const fresh = await requestData({ cache: "no-store" }, RETRY_TIMEOUT_MS);
+  return fresh.ok ? fresh : cached;
 }
