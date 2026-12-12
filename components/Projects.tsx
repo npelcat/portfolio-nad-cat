@@ -4,6 +4,7 @@ import { useState } from "react";
 import Image from "next/image";
 import { ExternalLink, Lock, Plus } from "lucide-react";
 import { projects, type Project, type ProjectRole } from "@/content/projects";
+import LiveEnergyHighlight from "@/components/LiveEnergyHighlight";
 import Section from "@/components/ui/Section";
 import Tag from "@/components/ui/Tag";
 
@@ -105,6 +106,7 @@ export default function Projects() {
 
   return (
     <Section id="projects" title="Projets">
+      <LiveEnergyHighlight />
       <ul className="border-b border-line">
         {projects.map((project, index) => {
           const isOpen = openIndex === index;

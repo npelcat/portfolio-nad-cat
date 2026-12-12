@@ -16,7 +16,18 @@ I built this site on my own, from design to deployment, to present my experience
 - **Accessible projects accordion**: real buttons with `aria-expanded`, closed panels made `inert`, animated in CSS only.
 - **Contact form**: the API route (`app/api/contact`) validates the fields with Zod, escapes them before building the email HTML, checks a honeypot field against bots, and sends the message with Resend. The build does not need the Resend key.
 - **Motion**: a few CSS animations, all turned off with `prefers-reduced-motion`.
-- **Tests** with Vitest and Testing Library for the contact route, the validation schema and the form.
+- **Tests** with Vitest and Testing Library for the contact route, the validation schema, the form, the header, the live energy page (data layer, chart, display) and the sitemap.
+
+## Live energy page (`/energie`)
+
+A small live dashboard of electricity in mainland France, built from the public RTE éCO2mix data (ODRÉ open data API, no key, Licence Ouverte 2.0). It shows the current consumption, the carbon intensity, the low-carbon share, a 24-hour consumption chart and the production mix by source.
+
+- **Validated data**: the API response is parsed with Zod. A pure function picks the newest complete record and computes the shares, so the logic is tested without the network.
+- **Cache**: the fetch is cached for 15 minutes with `next.revalidate`. When the cached record is more than one hour old, the page asks RTE again with `cache: "no-store"` (2 s timeout), so the delay notice only shows a real delay.
+- **Never broken**: the page renders at request time (`connection()`), so the build never calls the API. The data streams behind a `<Suspense>` fallback that keeps the page height, and a fallback message replaces it when the API is down.
+- **Hand-made chart**: a plain SVG with HTML labels, no chart library and no client JavaScript.
+- **Accessibility**: the chart has a text summary and a data table, the production bars are decorative, and everything works with the keyboard.
+- **Known limit**: Next.js stores any `200` response in the cache before the body is checked. If the API answers `200` with invalid content, the page shows the fallback message for up to 15 minutes, until the next refresh.
 
 ## Stack
 
@@ -49,22 +60,28 @@ npm run build
 
 ```
 app/
-├── page.tsx               # Single page, all sections
-├── layout.tsx             # Metadata, fonts, theme provider
+├── page.tsx               # Home page, all sections
+├── layout.tsx             # Metadata, fonts, theme provider, header and footer
+├── energie/               # Live energy page and its social preview image
 ├── opengraph-image.tsx    # Social preview image, generated at build time
+├── sitemap.ts, robots.ts  # Search engine files
 ├── globals.css            # Design tokens and animations
 └── api/contact/           # Email API route and its tests
 
 components/                # One component per section (Hero, Projects, Journey...)
 └── ui/                    # Shared pieces (Section, ButtonLink, Tag)
 
-content/                   # Texts: profile, principles, projects, journey, skills
+content/                   # Texts: profile, principles, projects, journey, skills, energy
 
 lib/
 ├── availability.ts        # Job-search status shown in several sections
 ├── contact-limits.ts      # Field limits shared by the form and the server
 ├── contact-schema.ts      # Zod schema of the contact form
-└── escape-html.ts         # Escapes user text before it goes into HTML
+├── escape-html.ts         # Escapes user text before it goes into HTML
+├── eco2mix.ts             # RTE data: schema, transforms, fetch with cache
+├── consumption-chart.ts   # Chart coordinates, a pure function
+├── format.ts              # French number and Paris time formats
+└── site.ts                # Site URL and shared Open Graph fields
 
 public/
 ├── cv/                    # Downloadable resumes (FR and EN)

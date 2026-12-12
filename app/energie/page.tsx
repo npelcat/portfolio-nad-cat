@@ -1,18 +1,22 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import EnergyOverview from "@/components/EnergyOverview";
-import Footer from "@/components/Footer";
+import HowItIsBuilt from "@/components/HowItIsBuilt";
 import Section from "@/components/ui/Section";
+import { ENERGY_PAGE } from "@/content/energy";
 import { getEco2mixData } from "@/lib/eco2mix";
+import { BASE_OPEN_GRAPH } from "@/lib/site";
 
 export const metadata: Metadata = {
-  title: "Électricité en France, en direct",
-  description:
-    "Consommation, mix de production et intensité carbone de l'électricité en France, d'après RTE éCO2mix.",
-  // Not linked from the site yet: hidden from search engines until it is ready.
-  robots: { index: false, follow: false },
+  title: ENERGY_PAGE.title,
+  description: ENERGY_PAGE.description,
+  openGraph: {
+    ...BASE_OPEN_GRAPH,
+    title: ENERGY_PAGE.title,
+    description: ENERGY_PAGE.description,
+    url: ENERGY_PAGE.href,
+  },
 };
 
 // Renders at request time, so the build never depends on the API.
@@ -28,7 +32,7 @@ async function EnergyData() {
 function EnergyLoading() {
   return (
     // Close to the height of the loaded sections (~1 850 px on mobile and desktop),
-    // so the footer does not jump when the data arrives.
+    // so the content below does not jump when the data arrives.
     <div className="min-h-[116rem]">
       <Section id="chargement" title="Données">
         <p className="text-sm text-fg-muted">Chargement des données de RTE…</p>
@@ -40,29 +44,18 @@ function EnergyLoading() {
 export default function EnergyPage() {
   return (
     <>
-      <main id="main">
-        <div className="container-page pt-12 pb-16 md:pt-16">
-          <Link
-            href="/"
-            className="text-sm text-fg-muted underline-offset-4 transition-colors hover:text-fg hover:underline"
-          >
-            <span aria-hidden="true">← </span>Retour à l&apos;accueil
-          </Link>
-          <h1 className="mt-12 max-w-3xl text-4xl font-medium leading-[1.1] tracking-tight md:text-5xl">
-            L&apos;électricité en France, en direct
-          </h1>
-          <p className="mt-6 max-w-2xl text-fg-muted">
-            Consommation, sources de production et intensité carbone, mises à
-            jour tous les quarts d&apos;heure à partir des données publiques
-            de RTE.
-          </p>
-        </div>
-        {/* The title shows at once; only the data sections wait for RTE. */}
-        <Suspense fallback={<EnergyLoading />}>
-          <EnergyData />
-        </Suspense>
-      </main>
-      <Footer />
+      {/* The top padding leaves room for the fixed header. */}
+      <div className="container-page pt-28 pb-16 md:pt-32">
+        <h1 className="max-w-3xl text-4xl font-medium leading-[1.1] tracking-tight md:text-5xl">
+          {ENERGY_PAGE.heading}
+        </h1>
+        <p className="mt-6 max-w-2xl text-fg-muted">{ENERGY_PAGE.intro}</p>
+      </div>
+      {/* The title shows at once; only the data sections wait for RTE. */}
+      <Suspense fallback={<EnergyLoading />}>
+        <EnergyData />
+      </Suspense>
+      <HowItIsBuilt />
     </>
   );
 }
