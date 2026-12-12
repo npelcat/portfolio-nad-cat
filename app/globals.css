@@ -92,6 +92,37 @@
   }
 }
 
+/* A few pulses on load, then the dot stays still (WCAG 2.2.2: no endless motion). */
+@keyframes pulse-dot {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@utility animate-pulse-dot {
+  animation: pulse-dot 1.2s ease-in-out 3;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Grows a bar from its left edge. */
+@keyframes grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@utility animate-grow-x {
+  transform-origin: left;
+  animation: grow-x 700ms ease-out both;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 /* Draws an SVG stroke. The path needs pathLength="1" so the dash values work whatever its real length. */
 @keyframes draw-check {
   from {

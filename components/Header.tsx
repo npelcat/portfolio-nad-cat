@@ -1,18 +1,24 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Moon, Sun, Menu, X } from "lucide-react";
 import { useTheme } from "next-themes";
 import { PROFILE } from "@/content/profile";
 
+// "/#..." so the links also work from other pages than the home page.
 const navItems = [
-  { name: "Projets", href: "#projects" },
-  { name: "Parcours", href: "#journey" },
-  { name: "Compétences", href: "#skills" },
-  { name: "Contact", href: "#contact" },
+  { name: "Projets", href: "/#projects" },
+  { name: "Parcours", href: "/#journey" },
+  { name: "Compétences", href: "/#skills" },
+  { name: "Contact", href: "/#contact" },
 ];
 
+const LIVE_PAGE = { name: "Live énergie", href: "/energie" };
+
 export default function Header() {
+  const pathname = usePathname();
   const { resolvedTheme, setTheme } = useTheme();
   const [isScrolled, setIsScrolled] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -48,6 +54,22 @@ export default function Header() {
     setTheme(resolvedTheme === "dark" ? "light" : "dark");
   };
 
+  // The header lives in the layout and stays mounted between pages,
+  // so every link closes the mobile menu itself.
+  const closeMenu = () => setIsMobileMenuOpen(false);
+
+  const liveLink = (className: string) => (
+    <Link
+      href={LIVE_PAGE.href}
+      aria-current={pathname === LIVE_PAGE.href ? "page" : undefined}
+      onClick={closeMenu}
+      className={`flex items-center gap-2 aria-[current=page]:text-fg ${className}`}
+    >
+      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+      {LIVE_PAGE.name}
+    </Link>
+  );
+
   // Both icons are rendered and CSS shows the right one, so server and client HTML match.
   const themeButton = (
     <button
@@ -69,56 +91,65 @@ export default function Header() {
           : "border-transparent"
       }`}
     >
-      <nav className="container-page flex h-16 items-center justify-between">
-        <a href="#home" className="font-medium tracking-tight">
-          {PROFILE.name}
-        </a>
-
-        <div className="hidden items-center gap-8 md:flex">
-          {navItems.map((item) => (
-            <a
-              key={item.name}
-              href={item.href}
-              className="text-sm text-fg-muted transition-colors hover:text-fg"
-            >
-              {item.name}
-            </a>
-          ))}
-          {themeButton}
-        </div>
-
-        <div className="flex items-center gap-1 md:hidden">
-          {themeButton}
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="rounded-md p-2 text-fg-muted transition-colors hover:text-fg"
-            aria-label="Menu"
-            aria-expanded={isMobileMenuOpen}
-            aria-controls="mobile-menu"
+      {/* One nav for both menus, so screen readers find the mobile links in the navigation landmark too. */}
+      <nav>
+        <div className="container-page flex h-16 items-center justify-between">
+          <Link
+            href="/#home"
+            onClick={closeMenu}
+            className="font-medium tracking-tight"
           >
-            {isMobileMenuOpen ? (
-              <X className="h-5 w-5" aria-hidden="true" />
-            ) : (
-              <Menu className="h-5 w-5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
-      </nav>
+            {PROFILE.name}
+          </Link>
 
-      {isMobileMenuOpen && (
-        <div id="mobile-menu" className="container-page pb-4 md:hidden">
-          {navItems.map((item) => (
-            <a
-              key={item.name}
-              href={item.href}
-              onClick={() => setIsMobileMenuOpen(false)}
-              className="block border-b border-line py-3 text-fg-muted transition-colors last:border-0 hover:text-fg"
+          <div className="hidden items-center gap-8 md:flex">
+            {navItems.map((item) => (
+              <Link
+                key={item.name}
+                href={item.href}
+                className="text-sm text-fg-muted transition-colors hover:text-fg"
+              >
+                {item.name}
+              </Link>
+            ))}
+            {liveLink("text-sm text-fg-muted transition-colors hover:text-fg")}
+            {themeButton}
+          </div>
+
+          <div className="flex items-center gap-1 md:hidden">
+            {themeButton}
+            <button
+              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+              className="rounded-md p-2 text-fg-muted transition-colors hover:text-fg"
+              aria-label="Menu"
+              aria-expanded={isMobileMenuOpen}
+              aria-controls="mobile-menu"
             >
-              {item.name}
-            </a>
-          ))}
+              {isMobileMenuOpen ? (
+                <X className="h-5 w-5" aria-hidden="true" />
+              ) : (
+                <Menu className="h-5 w-5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
-      )}
+
+        {isMobileMenuOpen && (
+          <div id="mobile-menu" className="container-page pb-4 md:hidden">
+            {navItems.map((item) => (
+              <Link
+                key={item.name}
+                href={item.href}
+                onClick={closeMenu}
+                className="block border-b border-line py-3 text-fg-muted transition-colors hover:text-fg"
+              >
+                {item.name}
+              </Link>
+            ))}
+            {liveLink("py-3 text-fg-muted transition-colors hover:text-fg")}
+          </div>
+        )}
+      </nav>
     </header>
   );
 }
