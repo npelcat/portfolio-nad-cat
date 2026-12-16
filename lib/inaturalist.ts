@@ -111,13 +111,14 @@ const API_URL = "https://api.inaturalist.org/v1/observations/species_counts";
 // Short enough that a bad answer kept in cache (e.g. a 200 maintenance page) does not last all day.
 const CACHE_SECONDS = 6 * 60 * 60;
 const TIMEOUT_MS = 5000;
+// Also shown on the page, so the text always matches the request.
+export const RADIUS_KM = 5;
 
 export function speciesCountsUrl({ lat, lng }: LatLng) {
   const query = new URLSearchParams({
     lat: String(lat),
     lng: String(lng),
-    // In kilometres.
-    radius: "5",
+    radius: String(RADIUS_KM),
     captive: "false",
     quality_grade: "research",
     locale: "fr",
