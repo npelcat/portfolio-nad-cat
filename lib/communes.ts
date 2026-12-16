@@ -1,0 +1,87 @@
+import { z } from "zod";
+import { fetchJson, type FetchFailure, type FetchResult } from "./fetch-json";
+
+export type LatLng = { lat: number; lng: number };
+
+// GeoJSON stores a point as [longitude, latitude]. This is the only place that swaps them.
+export function toLatLng([lng, lat]: [number, number]): LatLng {
+  return { lat, lng };
+}
+
+// INSEE code: 2 digits, or 2A/2B for Corsica, then 3 digits.
+const communeCodeSchema = z.string().regex(/^(\d{2}|2[AB])\d{3}$/);
+
+const communeSchema = z.object({
+  nom: z.string(),
+  code: z.string(),
+  centre: z.object({
+    type: z.literal("Point"),
+    coordinates: z.tuple([z.number(), z.number()]),
+  }),
+});
+
+// The /communes endpoint always returns a list, even when filtered by code.
+const responseSchema = z.array(communeSchema);
+
+export type Commune = { name: string; code: string; center: LatLng };
+
+function toCommune(raw: z.infer<typeof communeSchema>): Commune {
+  return {
+    name: raw.nom,
+    code: raw.code,
+    center: toLatLng(raw.centre.coordinates),
+  };
+}
+
+const API_URL = "https://geo.api.gouv.fr/communes";
+const ONE_DAY_SECONDS = 24 * 60 * 60;
+const TIMEOUT_MS = 5000;
+const SEARCH_LIMIT = 5;
+
+export function communeByCodeUrl(code: string) {
+  return `${API_URL}?${new URLSearchParams({ code, fields: "nom,code,centre" })}`;
+}
+
+export function communeSearchUrl(name: string) {
+  const query = new URLSearchParams({
+    nom: name,
+    fields: "nom,code,centre",
+    // Big towns first: "Paris" before "Parisot".
+    boost: "population",
+    limit: String(SEARCH_LIMIT),
+  });
+  return `${API_URL}?${query}`;
+}
+
+function requestCommunes(url: string) {
+  return fetchJson(url, responseSchema, {
+    cacheSeconds: ONE_DAY_SECONDS,
+    timeoutMs: TIMEOUT_MS,
+  });
+}
+
+export type CommuneFailure = FetchFailure | "not-found";
+
+// "not-found" means a wrong code, not an API problem: the page can say so to the visitor.
+export async function getCommune(
+  code: string,
+): Promise<FetchResult<Commune, CommuneFailure>> {
+  if (!communeCodeSchema.safeParse(code).success) {
+    return { ok: false, reason: "not-found" };
+  }
+
+  const result = await requestCommunes(communeByCodeUrl(code));
+  if (!result.ok) return result;
+
+  const [commune] = result.data;
+  if (!commune) return { ok: false, reason: "not-found" };
+
+  return { ok: true, data: toCommune(commune) };
+}
+
+export async function searchCommunes(name: string): Promise<FetchResult<Commune[]>> {
+  const result = await requestCommunes(communeSearchUrl(name));
+  if (!result.ok) return result;
+
+  return { ok: true, data: result.data.map(toCommune) };
+}
