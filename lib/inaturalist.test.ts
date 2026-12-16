@@ -61,7 +61,7 @@ describe("toSpeciesCard", () => {
     },
   );
 
-  it.each(["cc0", "cc-by", "cc-by-sa", "cc-by-nc", "cc-by-nc-sa"])(
+  it.each(["cc0", "pd", "cc-by", "cc-by-sa", "cc-by-nc", "cc-by-nc-sa"])(
     "keeps a photo under %s",
     (license) => {
       const card = toSpeciesCard(
@@ -72,7 +72,7 @@ describe("toSpeciesCard", () => {
     },
   );
 
-  it.each([null, "cc-by-nd", "cc-by-nc-nd", "pd"])(
+  it.each([null, "cc-by-nd", "cc-by-nc-nd"])(
     "drops a photo under the licence %j",
     (license) => {
       const card = toSpeciesCard(
@@ -132,7 +132,7 @@ describe("getSpeciesNear", () => {
     vi.restoreAllMocks();
   });
 
-  it("asks for 200 wild, research grade species within 5 km, cached for 24 hours", async () => {
+  it("asks for 200 wild, research grade species within 5 km, cached for 6 hours", async () => {
     fetchMock.mockResolvedValue(jsonResponse(parisResponse));
 
     await getSpeciesNear(PARIS);
@@ -150,7 +150,7 @@ describe("getSpeciesNear", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       speciesCountsUrl(PARIS),
       expect.objectContaining({
-        next: { revalidate: 86400 },
+        next: { revalidate: 21600 },
         signal: expect.any(AbortSignal),
       }),
     );

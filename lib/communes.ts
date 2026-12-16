@@ -34,7 +34,8 @@ function toCommune(raw: z.infer<typeof communeSchema>): Commune {
 }
 
 const API_URL = "https://geo.api.gouv.fr/communes";
-const ONE_DAY_SECONDS = 24 * 60 * 60;
+// Short enough that a bad answer kept in cache (e.g. a 200 maintenance page) does not last all day.
+const CACHE_SECONDS = 6 * 60 * 60;
 const TIMEOUT_MS = 5000;
 const SEARCH_LIMIT = 5;
 
@@ -55,7 +56,7 @@ export function communeSearchUrl(name: string) {
 
 function requestCommunes(url: string) {
   return fetchJson(url, responseSchema, {
-    cacheSeconds: ONE_DAY_SECONDS,
+    cacheSeconds: CACHE_SECONDS,
     timeoutMs: TIMEOUT_MS,
   });
 }

@@ -3,8 +3,15 @@ import type { LatLng } from "./communes";
 import { fetchJson, type FetchResult } from "./fetch-json";
 
 // Photos we may show, with their credit. Photos without licence (all rights
-// reserved), "ND" (no derivatives) or public domain ("pd") get an icon instead.
-const openLicenseSchema = z.enum(["cc0", "cc-by", "cc-by-sa", "cc-by-nc", "cc-by-nc-sa"]);
+// reserved) or "ND" (no derivatives) get an icon instead.
+const openLicenseSchema = z.enum([
+  "cc0",
+  "pd",
+  "cc-by",
+  "cc-by-sa",
+  "cc-by-nc",
+  "cc-by-nc-sa",
+]);
 
 export type OpenLicense = z.infer<typeof openLicenseSchema>;
 
@@ -101,7 +108,8 @@ export function groupTopSpecies(results: SpeciesCount[]): SpeciesGroup[] {
 }
 
 const API_URL = "https://api.inaturalist.org/v1/observations/species_counts";
-const ONE_DAY_SECONDS = 24 * 60 * 60;
+// Short enough that a bad answer kept in cache (e.g. a 200 maintenance page) does not last all day.
+const CACHE_SECONDS = 6 * 60 * 60;
 const TIMEOUT_MS = 5000;
 
 export function speciesCountsUrl({ lat, lng }: LatLng) {
@@ -122,7 +130,7 @@ export function speciesCountsUrl({ lat, lng }: LatLng) {
 // An empty list is a success: the commune may simply have no observations.
 export async function getSpeciesNear(center: LatLng): Promise<FetchResult<SpeciesGroup[]>> {
   const result = await fetchJson(speciesCountsUrl(center), responseSchema, {
-    cacheSeconds: ONE_DAY_SECONDS,
+    cacheSeconds: CACHE_SECONDS,
     timeoutMs: TIMEOUT_MS,
   });
   if (!result.ok) return result;

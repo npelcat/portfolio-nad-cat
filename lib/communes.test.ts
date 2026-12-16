@@ -53,7 +53,7 @@ describe("communes API calls", () => {
   });
 
   describe("getCommune", () => {
-    it("returns the commune with its center as lat/lng, cached for 24 hours", async () => {
+    it("returns the commune with its center as lat/lng, cached for 6 hours", async () => {
       fetchMock.mockResolvedValue(jsonResponse(parisResponse));
 
       const result = await getCommune("75056");
@@ -65,7 +65,7 @@ describe("communes API calls", () => {
       expect(fetchMock).toHaveBeenCalledWith(
         communeByCodeUrl("75056"),
         expect.objectContaining({
-          next: { revalidate: 86400 },
+          next: { revalidate: 21600 },
           signal: expect.any(AbortSignal),
         }),
       );

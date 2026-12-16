@@ -42,7 +42,15 @@ export async function fetchJson<T>(
     return fail(url, isTimeout(error) ? "timeout" : "network", error);
   }
 
-  if (!response.ok) return fail(url, "http", response.status);
+  if (!response.ok) {
+    // An unread body keeps the connection busy until garbage collection.
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Nothing to do: the request already failed and is reported below.
+    }
+    return fail(url, "http", response.status);
+  }
 
   let body: unknown;
   try {
