@@ -113,10 +113,18 @@ describe("BiodiversityOverview", () => {
   });
 
   it("shows a fallback with a link to iNaturalist when the API is down", () => {
-    render(<BiodiversityOverview result={{ status: "unavailable" }} />);
+    render(<BiodiversityOverview result={{ status: "unavailable", code: "2A004" }} />);
 
     expect(screen.getByText(/ne sont pas disponibles/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "le site d'iNaturalist" })).toBeTruthy();
+  });
+
+  it("offers to reload the page of the same commune when the API is down", () => {
+    render(<BiodiversityOverview result={{ status: "unavailable", code: "2A004" }} />);
+
+    expect(screen.getByRole("link", { name: "Réessayer" }).getAttribute("href")).toBe(
+      "/biodiversite?commune=2A004",
+    );
   });
 
   it("links to the Paris page when the commune is unknown", () => {

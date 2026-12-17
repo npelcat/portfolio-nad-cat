@@ -9,7 +9,7 @@ import { RADIUS_KM, type SpeciesGroup } from "@/lib/inaturalist";
 export type BiodiversityResult =
   | { status: "ok"; commune: Commune; groups: SpeciesGroup[] }
   | { status: "unknown-commune" }
-  | { status: "unavailable" };
+  | { status: "unavailable"; code: string };
 
 const linkClassName = "text-accent underline underline-offset-4 hover:text-accent-hover";
 
@@ -22,7 +22,14 @@ export default function BiodiversityOverview({ result }: { result: BiodiversityR
         <a href={INATURALIST_URL} target="_blank" rel="noopener noreferrer" className={linkClassName}>
           le site d&apos;iNaturalist
         </a>
-        .
+        .{" "}
+        {/* A plain link reloads the whole page, so the server asks the APIs again. */}
+        <a
+          href={`${BIODIVERSITY_PAGE.href}?${new URLSearchParams({ commune: result.code })}`}
+          className={linkClassName}
+        >
+          Réessayer
+        </a>
       </MessageSection>
     );
   }

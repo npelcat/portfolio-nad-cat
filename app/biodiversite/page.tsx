@@ -25,11 +25,13 @@ export const metadata: Metadata = {
 async function getBiodiversity(code: string): Promise<BiodiversityResult> {
   const commune = await getCommune(code);
   if (!commune.ok) {
-    return { status: commune.reason === "not-found" ? "unknown-commune" : "unavailable" };
+    return commune.reason === "not-found"
+      ? { status: "unknown-commune" }
+      : { status: "unavailable", code };
   }
 
   const species = await getSpeciesNear(commune.data.center);
-  if (!species.ok) return { status: "unavailable" };
+  if (!species.ok) return { status: "unavailable", code };
 
   return { status: "ok", commune: commune.data, groups: species.data };
 }
