@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { COMMUNE_SEARCH_LIMITS } from "@/lib/commune-search-limits";
 
 // vi.mock is moved to the top of the file, so the fake search must be created with vi.hoisted.
 const searchCommunes = vi.hoisted(() => vi.fn());
@@ -21,7 +22,7 @@ describe("GET /api/communes", () => {
     ["is missing", ""],
     ["has only 1 letter", "?q=a"],
     ["has only 1 letter around spaces", "?q=%20a%20"],
-    ["is too long", `?q=${"a".repeat(101)}`],
+    ["is too long", `?q=${"a".repeat(COMMUNE_SEARCH_LIMITS.max + 1)}`],
   ])("returns 400 when the text %s, without searching", async (_, query) => {
     const response = await GET(getRequest(query));
 

@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { BIODIVERSITY_PAGE } from "@/content/biodiversity";
+import { COMMUNE_SEARCH_LIMITS } from "@/lib/commune-search-limits";
 import type { CommuneMatch } from "@/lib/communes";
 
-const MIN_LENGTH = 2;
 // Waits for a short pause in typing, so one search is sent per word, not per letter.
 export const SEARCH_DELAY_MS = 300;
 
@@ -44,10 +44,11 @@ export default function CommuneSearch() {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search>({ status: "idle" });
   const statusRef = useRef<HTMLParagraphElement>(null);
+  // Spaces around the text do not change the search, so they must not start a new one.
+  const text = query.trim();
 
   useEffect(() => {
-    const text = query.trim();
-    if (text.length < MIN_LENGTH) return;
+    if (text.length < COMMUNE_SEARCH_LIMITS.min) return;
 
     // Aborting the request of an older text means its answer can never replace a newer one.
     const controller = new AbortController();
@@ -72,11 +73,13 @@ export default function CommuneSearch() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [query]);
+  }, [text]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setQuery(e.target.value);
-    setSearch({ status: "idle" });
+    if (e.target.value.trim() !== text || search.status === "chosen") {
+      setSearch({ status: "idle" });
+    }
   };
 
   const handleChoose = (commune: CommuneMatch) => {
@@ -98,6 +101,7 @@ export default function CommuneSearch() {
         id="commune-search"
         value={query}
         onChange={handleChange}
+        maxLength={COMMUNE_SEARCH_LIMITS.max}
         autoComplete="off"
         placeholder="Ex. : Lyon"
         className="w-full rounded-md border border-fg-muted/70 bg-surface px-4 py-3 text-fg transition-colors placeholder:text-fg-muted hover:border-fg"
@@ -113,7 +117,8 @@ export default function CommuneSearch() {
               <Link
                 href={`${BIODIVERSITY_PAGE.href}?commune=${commune.code}`}
                 prefetch={false}
-                onClick={() => handleChoose(commune)}
+                // Unlike onClick, not called for Ctrl/Cmd+click, which opens a new tab.
+                onNavigate={() => handleChoose(commune)}
                 className="block rounded-md px-2 py-2 underline-offset-4 hover:text-accent hover:underline"
               >
                 {communeLabel(commune)}

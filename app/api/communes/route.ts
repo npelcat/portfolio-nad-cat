@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { COMMUNE_SEARCH_LIMITS } from "@/lib/commune-search-limits";
 import { searchCommunes, type CommuneMatch } from "@/lib/communes";
 
-const querySchema = z.string().trim().min(2).max(100);
+const querySchema = z
+  .string()
+  .trim()
+  .min(COMMUNE_SEARCH_LIMITS.min)
+  .max(COMMUNE_SEARCH_LIMITS.max);
 
 export async function GET(request: NextRequest) {
   const query = querySchema.safeParse(request.nextUrl.searchParams.get("q"));

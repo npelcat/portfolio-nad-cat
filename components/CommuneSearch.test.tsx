@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { NextRouter } from "next/router";
+// Internal Next.js path: without a router in this context, Link never calls onNavigate.
+import { RouterContext } from "next/dist/shared/lib/router-context.shared-runtime";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { COMMUNE_SEARCH_LIMITS } from "@/lib/commune-search-limits";
 import type { CommuneMatch } from "@/lib/communes";
 import CommuneSearch, { SEARCH_DELAY_MS } from "./CommuneSearch";
 
@@ -21,6 +25,17 @@ const ajaccio: CommuneMatch = {
 };
 
 const fetchMock = vi.fn();
+const push = vi.fn();
+// Only the fields that Link reads.
+const router = { pathname: "/biodiversite", asPath: "/biodiversite", push } as unknown as NextRouter;
+
+function renderSearch() {
+  render(
+    <RouterContext.Provider value={router}>
+      <CommuneSearch />
+    </RouterContext.Provider>,
+  );
+}
 
 function communesResponse(communes: CommuneMatch[]) {
   return new Response(JSON.stringify({ communes }));
@@ -47,13 +62,22 @@ describe("CommuneSearch", () => {
   afterEach(() => {
     cleanup();
     fetchMock.mockReset();
+    push.mockReset();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
+  it("limits the field to the same length as the server", () => {
+    renderSearch();
+
+    expect(screen.getByLabelText("Rechercher une commune").getAttribute("maxlength")).toBe(
+      String(COMMUNE_SEARCH_LIMITS.max),
+    );
+  });
+
   it("does not search with only 1 letter", async () => {
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("S");
     await waitForPause();
@@ -63,7 +87,7 @@ describe("CommuneSearch", () => {
 
   it("sends one search after a pause in typing", async () => {
     fetchMock.mockResolvedValue(communesResponse([]));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Sa");
     type("Sai");
@@ -79,7 +103,7 @@ describe("CommuneSearch", () => {
 
   it("announces the search while it runs", async () => {
     fetchMock.mockReturnValue(new Promise(() => {}));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Saint-Denis");
     await waitForPause();
@@ -89,7 +113,7 @@ describe("CommuneSearch", () => {
 
   it("lists links to the communes, with their department", async () => {
     fetchMock.mockResolvedValue(communesResponse([saintDenis974, saintDenis93]));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Saint-Denis");
     await waitForPause();
@@ -104,7 +128,7 @@ describe("CommuneSearch", () => {
 
   it("shows only the name when the department is missing", async () => {
     fetchMock.mockResolvedValue(communesResponse([{ name: "Ajaccio", code: "2A004" }]));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Ajaccio");
     await waitForPause();
@@ -118,7 +142,7 @@ describe("CommuneSearch", () => {
     [[], "Aucune commune trouvée."],
   ])("announces the number of communes found", async (communes, message) => {
     fetchMock.mockResolvedValue(communesResponse(communes));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Saint");
     await waitForPause();
@@ -128,7 +152,7 @@ describe("CommuneSearch", () => {
 
   it("announces an error when the search fails", async () => {
     fetchMock.mockResolvedValue(new Response("{}", { status: 502 }));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Paris");
     await waitForPause();
@@ -142,7 +166,7 @@ describe("CommuneSearch", () => {
     fetchMock
       .mockReturnValueOnce(new Promise((resolve) => (answerOldSearch = resolve)))
       .mockResolvedValueOnce(communesResponse([ajaccio]));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Sa");
     await waitForPause();
@@ -155,7 +179,7 @@ describe("CommuneSearch", () => {
 
   it("after a click, empties the field, closes the list and focuses the chosen commune", async () => {
     fetchMock.mockResolvedValue(communesResponse([ajaccio]));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Ajaccio");
     await waitForPause();
@@ -168,14 +192,56 @@ describe("CommuneSearch", () => {
     expect((screen.getByLabelText("Rechercher une commune") as HTMLInputElement).value).toBe("");
   });
 
+  it("does not search again when only a space is added", async () => {
+    fetchMock.mockResolvedValue(communesResponse([ajaccio]));
+    renderSearch();
+
+    type("Ajaccio");
+    await waitForPause();
+    type("Ajaccio ");
+    await waitForPause();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("link")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("1 commune trouvée");
+  });
+
+  it("keeps the list after a Ctrl+click, which opens the commune in a new tab", async () => {
+    fetchMock.mockResolvedValue(communesResponse([ajaccio]));
+    renderSearch();
+
+    type("Ajaccio");
+    await waitForPause();
+    fireEvent.click(screen.getByRole("link"), { ctrlKey: true });
+
+    expect(push).not.toHaveBeenCalled();
+    expect(screen.getByRole("link")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("1 commune trouvée");
+    expect((screen.getByLabelText("Rechercher une commune") as HTMLInputElement).value).toBe(
+      "Ajaccio",
+    );
+  });
+
   it("clears the chosen commune message when typing again", async () => {
     fetchMock.mockResolvedValue(communesResponse([ajaccio]));
-    render(<CommuneSearch />);
+    renderSearch();
 
     type("Ajaccio");
     await waitForPause();
     fireEvent.click(screen.getByRole("link"));
     type("P");
+
+    expect(screen.getByRole("status").textContent).toBe("");
+  });
+
+  it("clears the chosen commune message when typing only a space", async () => {
+    fetchMock.mockResolvedValue(communesResponse([ajaccio]));
+    renderSearch();
+
+    type("Ajaccio");
+    await waitForPause();
+    fireEvent.click(screen.getByRole("link"));
+    type(" ");
 
     expect(screen.getByRole("status").textContent).toBe("");
   });
