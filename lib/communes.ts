@@ -18,18 +18,34 @@ const communeSchema = z.object({
     type: z.literal("Point"),
     coordinates: z.tuple([z.number(), z.number()]),
   }),
+  // Optional: a missing department must not hide the commune.
+  departement: z.object({ code: z.string(), nom: z.string() }).optional(),
 });
 
 // The /communes endpoint always returns a list, even when filtered by code.
 const responseSchema = z.array(communeSchema);
 
-export type Commune = { name: string; code: string; center: LatLng };
+export type Department = { code: string; name: string };
+
+export type Commune = {
+  name: string;
+  code: string;
+  center: LatLng;
+  department?: Department;
+};
+
+// What the search sends to the browser: the center is only needed on the server.
+export type CommuneMatch = Omit<Commune, "center">;
 
 function toCommune(raw: z.infer<typeof communeSchema>): Commune {
   return {
     name: raw.nom,
     code: raw.code,
     center: toLatLng(raw.centre.coordinates),
+    department: raw.departement && {
+      code: raw.departement.code,
+      name: raw.departement.nom,
+    },
   };
 }
 
@@ -38,15 +54,16 @@ const API_URL = "https://geo.api.gouv.fr/communes";
 const CACHE_SECONDS = 6 * 60 * 60;
 const TIMEOUT_MS = 5000;
 const SEARCH_LIMIT = 5;
+const FIELDS = "nom,code,centre,departement";
 
 export function communeByCodeUrl(code: string) {
-  return `${API_URL}?${new URLSearchParams({ code, fields: "nom,code,centre" })}`;
+  return `${API_URL}?${new URLSearchParams({ code, fields: FIELDS })}`;
 }
 
 export function communeSearchUrl(name: string) {
   const query = new URLSearchParams({
     nom: name,
-    fields: "nom,code,centre",
+    fields: FIELDS,
     // Big towns first: "Paris" before "Parisot".
     boost: "population",
     limit: String(SEARCH_LIMIT),

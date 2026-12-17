@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import BiodiversityOverview, {
   type BiodiversityResult,
 } from "@/components/BiodiversityOverview";
+import CommuneSearch from "@/components/CommuneSearch";
 import Section from "@/components/ui/Section";
 import { BIODIVERSITY_PAGE } from "@/content/biodiversity";
 import { getCommune } from "@/lib/communes";
@@ -60,6 +61,9 @@ export default async function BiodiversityPage({ searchParams }: BiodiversityPag
           {BIODIVERSITY_PAGE.heading}
         </h1>
         <p className="mt-6 max-w-2xl text-fg-muted">{BIODIVERSITY_PAGE.intro}</p>
+        <div className="mt-10">
+          <CommuneSearch />
+        </div>
       </div>
       {/* The key shows the loading state again when the commune changes. */}
       <Suspense key={code} fallback={<BiodiversityLoading />}>

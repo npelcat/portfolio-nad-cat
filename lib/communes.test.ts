@@ -14,6 +14,7 @@ const ajaccioResponse = [
     nom: "Ajaccio",
     code: "2A004",
     centre: { type: "Point", coordinates: [8.7058, 41.9228] },
+    departement: { code: "2A", nom: "Corse-du-Sud" },
   },
 ];
 
@@ -33,7 +34,7 @@ describe("communeSearchUrl", () => {
 
     expect(params.get("nom")).toBe("Saint-Étienne");
     expect(params.get("boost")).toBe("population");
-    expect(params.get("fields")).toBe("nom,code,centre");
+    expect(params.get("fields")).toBe("nom,code,centre,departement");
   });
 });
 
@@ -60,7 +61,12 @@ describe("communes API calls", () => {
 
       expect(result).toEqual({
         ok: true,
-        data: { name: "Paris", code: "75056", center: { lat: 48.8589, lng: 2.347 } },
+        data: {
+          name: "Paris",
+          code: "75056",
+          center: { lat: 48.8589, lng: 2.347 },
+          department: { code: "75", name: "Paris" },
+        },
       });
       expect(fetchMock).toHaveBeenCalledWith(
         communeByCodeUrl("75056"),
@@ -77,7 +83,20 @@ describe("communes API calls", () => {
       const result = await getCommune("2A004");
 
       expect(fetchMock).toHaveBeenCalledWith(communeByCodeUrl("2A004"), expect.anything());
+      expect(result).toMatchObject({
+        ok: true,
+        data: { name: "Ajaccio", department: { code: "2A", name: "Corse-du-Sud" } },
+      });
+    });
+
+    it("accepts a commune without department", async () => {
+      const { nom, code, centre } = ajaccioResponse[0];
+      fetchMock.mockResolvedValue(jsonResponse([{ nom, code, centre }]));
+
+      const result = await getCommune("2A004");
+
       expect(result).toMatchObject({ ok: true, data: { name: "Ajaccio" } });
+      expect(result.ok && result.data.department).toBeUndefined();
     });
 
     it.each(["", "7505", "750560", "75O56", "2C004", "2a004", "../75056"])(
