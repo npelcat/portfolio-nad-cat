@@ -15,6 +15,8 @@ export const ENERGY_HIGHLIGHT = {
   title: ENERGY_PAGE.title,
   text: "Consommation, sources de production et intensité carbone, d'après les données publiques de RTE.",
   linkLabel: "Voir le live",
+  href: ENERGY_PAGE.href,
+  isLive: true,
 };
 
 export const ENERGY_BUILD = {

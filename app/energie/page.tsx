@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import EnergyOverview from "@/components/EnergyOverview";
 import HowItIsBuilt from "@/components/HowItIsBuilt";
 import Section from "@/components/ui/Section";
-import { ENERGY_PAGE } from "@/content/energy";
+import { ENERGY_BUILD, ENERGY_PAGE } from "@/content/energy";
 import { getEco2mixData } from "@/lib/eco2mix";
 import { BASE_OPEN_GRAPH } from "@/lib/site";
 
@@ -55,7 +55,7 @@ export default function EnergyPage() {
       <Suspense fallback={<EnergyLoading />}>
         <EnergyData />
       </Suspense>
-      <HowItIsBuilt />
+      <HowItIsBuilt {...ENERGY_BUILD} />
     </>
   );
 }
