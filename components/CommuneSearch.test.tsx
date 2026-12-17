@@ -29,12 +29,18 @@ const push = vi.fn();
 // Only the fields that Link reads.
 const router = { pathname: "/biodiversite", asPath: "/biodiversite", push } as unknown as NextRouter;
 
-function renderSearch() {
-  render(
+function searchOn(currentCode: string) {
+  return (
     <RouterContext.Provider value={router}>
-      <CommuneSearch />
-    </RouterContext.Provider>,
+      <CommuneSearch currentCode={currentCode} />
+    </RouterContext.Provider>
   );
+}
+
+// Starts on the Paris page. The returned function plays a URL change (click, Back, Forward).
+function renderSearch() {
+  const { rerender } = render(searchOn("75056"));
+  return (code: string) => rerender(searchOn(code));
 }
 
 function communesResponse(communes: CommuneMatch[]) {
@@ -177,7 +183,7 @@ describe("CommuneSearch", () => {
     expect(screen.getByRole("link").textContent).toBe("Ajaccio (2A · Corse-du-Sud)");
   });
 
-  it("after a click, empties the field, closes the list and focuses the chosen commune", async () => {
+  it("after a click, empties the field, closes the list and focuses the status", async () => {
     fetchMock.mockResolvedValue(communesResponse([ajaccio]));
     renderSearch();
 
@@ -185,11 +191,29 @@ describe("CommuneSearch", () => {
     await waitForPause();
     fireEvent.click(screen.getByRole("link"));
 
-    const status = screen.getByRole("status");
-    expect(status.textContent).toBe("Commune choisie : Ajaccio");
-    expect(document.activeElement).toBe(status);
+    expect(document.activeElement).toBe(screen.getByRole("status"));
     expect(screen.queryByRole("list")).toBeNull();
     expect((screen.getByLabelText("Rechercher une commune") as HTMLInputElement).value).toBe("");
+  });
+
+  it("shows the chosen commune only while its code is the one of the URL", async () => {
+    fetchMock.mockResolvedValue(communesResponse([ajaccio]));
+    const goTo = renderSearch();
+    const status = () => screen.getByRole("status").textContent;
+
+    type("Ajaccio");
+    await waitForPause();
+    fireEvent.click(screen.getByRole("link"));
+    expect(status()).toBe("");
+
+    goTo("2A004");
+    expect(status()).toBe("Commune choisie : Ajaccio");
+
+    goTo("75056");
+    expect(status()).toBe("");
+
+    goTo("2A004");
+    expect(status()).toBe("Commune choisie : Ajaccio");
   });
 
   it("does not search again when only a space is added", async () => {
@@ -222,26 +246,18 @@ describe("CommuneSearch", () => {
     );
   });
 
-  it("clears the chosen commune message when typing again", async () => {
+  it.each([
+    ["a letter", "P"],
+    ["only a space", " "],
+  ])("clears the chosen commune message when typing %s", async (_, text) => {
     fetchMock.mockResolvedValue(communesResponse([ajaccio]));
-    renderSearch();
+    const goTo = renderSearch();
 
     type("Ajaccio");
     await waitForPause();
     fireEvent.click(screen.getByRole("link"));
-    type("P");
-
-    expect(screen.getByRole("status").textContent).toBe("");
-  });
-
-  it("clears the chosen commune message when typing only a space", async () => {
-    fetchMock.mockResolvedValue(communesResponse([ajaccio]));
-    renderSearch();
-
-    type("Ajaccio");
-    await waitForPause();
-    fireEvent.click(screen.getByRole("link"));
-    type(" ");
+    goTo("2A004");
+    type(text);
 
     expect(screen.getByRole("status").textContent).toBe("");
   });

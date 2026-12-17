@@ -64,7 +64,7 @@ export default async function BiodiversityPage({ searchParams }: BiodiversityPag
         </h1>
         <p className="mt-6 max-w-2xl text-fg-muted">{BIODIVERSITY_PAGE.intro}</p>
         <div className="mt-10">
-          <CommuneSearch />
+          <CommuneSearch currentCode={code} />
         </div>
       </div>
       {/* The key shows the loading state again when the commune changes. */}

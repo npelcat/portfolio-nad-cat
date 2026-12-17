@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
 import { BIODIVERSITY_PAGE } from "@/content/biodiversity";
 import { COMMUNE_SEARCH_LIMITS } from "@/lib/commune-search-limits";
 import type { CommuneMatch } from "@/lib/communes";
@@ -14,8 +13,7 @@ type Search =
   | { status: "idle" }
   | { status: "loading" }
   | { status: "found"; communes: CommuneMatch[] }
-  | { status: "error" }
-  | { status: "chosen"; name: string };
+  | { status: "error" };
 
 function statusMessage(search: Search) {
   switch (search.status) {
@@ -30,8 +28,6 @@ function statusMessage(search: Search) {
     }
     case "error":
       return "La recherche ne fonctionne pas pour le moment. Réessayez dans quelques minutes.";
-    case "chosen":
-      return `Commune choisie : ${search.name}`;
   }
 }
 
@@ -40,9 +36,15 @@ function communeLabel({ name, department }: CommuneMatch) {
   return department ? `${name} (${department.code} · ${department.name})` : name;
 }
 
-export default function CommuneSearch() {
+type CommuneSearchProps = {
+  // Code of the commune shown by the page, from the URL.
+  currentCode: string;
+};
+
+export default function CommuneSearch({ currentCode }: CommuneSearchProps) {
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState<Search>({ status: "idle" });
+  const [chosen, setChosen] = useState<CommuneMatch | null>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   // Spaces around the text do not change the search, so they must not start a new one.
   const text = query.trim();
@@ -77,19 +79,21 @@ export default function CommuneSearch() {
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setQuery(e.target.value);
-    if (e.target.value.trim() !== text || search.status === "chosen") {
-      setSearch({ status: "idle" });
-    }
+    setChosen(null);
+    if (e.target.value.trim() !== text) setSearch({ status: "idle" });
   };
 
   const handleChoose = (commune: CommuneMatch) => {
-    // The status must show the new message before it gets the focus, so it is read out.
-    flushSync(() => {
-      setQuery("");
-      setSearch({ status: "chosen", name: commune.name });
-    });
+    setQuery("");
+    setSearch({ status: "idle" });
+    setChosen(commune);
     statusRef.current?.focus();
   };
+
+  // The URL changes only when the server answers, and goes back with the Back button:
+  // the message stays true because it follows the URL, not the click.
+  const message =
+    chosen?.code === currentCode ? `Commune choisie : ${chosen.name}` : statusMessage(search);
 
   return (
     <div className="flex max-w-md flex-col gap-2">
@@ -108,7 +112,7 @@ export default function CommuneSearch() {
       />
       {/* Always in the page: screen readers only announce changes of a live region they already know. */}
       <p ref={statusRef} role="status" tabIndex={-1} className="min-h-5 text-sm text-fg-muted">
-        {statusMessage(search)}
+        {message}
       </p>
       {search.status === "found" && search.communes.length > 0 && (
         <ul className="flex flex-col gap-1">
