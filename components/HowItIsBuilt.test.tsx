@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { BIODIVERSITY_BUILD } from "@/content/biodiversity";
 import { ENERGY_BUILD } from "@/content/energy";
 import HowItIsBuilt from "./HowItIsBuilt";
 
@@ -21,6 +22,14 @@ describe("HowItIsBuilt", () => {
       screen.getByText(point.label);
       screen.getByText(point.text);
     }
+  });
+
+  it("links the biodiversity page to the code on GitHub", () => {
+    render(<HowItIsBuilt {...BIODIVERSITY_BUILD} />);
+
+    const link = screen.getByRole("link", { name: "Voir le code sur GitHub" });
+
+    expect(link.getAttribute("href")).toBe("https://github.com/npelcat/portfolio-nad-cat");
   });
 
   it("links to the code on GitHub in a new tab", () => {

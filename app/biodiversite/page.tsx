@@ -4,8 +4,14 @@ import BiodiversityOverview, {
   type BiodiversityResult,
 } from "@/components/BiodiversityOverview";
 import CommuneSearch from "@/components/CommuneSearch";
+import HowItIsBuilt from "@/components/HowItIsBuilt";
 import Section from "@/components/ui/Section";
-import { BIODIVERSITY_PAGE } from "@/content/biodiversity";
+import {
+  BIODIVERSITY_BUILD,
+  BIODIVERSITY_NOTE,
+  BIODIVERSITY_PAGE,
+  BIODIVERSITY_WHY,
+} from "@/content/biodiversity";
 import { getCommune } from "@/lib/communes";
 import { getSpeciesNear } from "@/lib/inaturalist";
 import { BASE_OPEN_GRAPH } from "@/lib/site";
@@ -71,6 +77,21 @@ export default async function BiodiversityPage({ searchParams }: BiodiversityPag
       <Suspense key={code} fallback={<BiodiversityLoading />}>
         <BiodiversityData code={code} />
       </Suspense>
+      <Section id="a-savoir" title={BIODIVERSITY_NOTE.title}>
+        <ul className="flex max-w-2xl list-disc flex-col gap-3 pl-5 leading-relaxed">
+          {BIODIVERSITY_NOTE.points.map((point) => (
+            <li key={point}>{point}</li>
+          ))}
+        </ul>
+      </Section>
+      <Section id="pourquoi" title={BIODIVERSITY_WHY.title}>
+        <div className="flex max-w-2xl flex-col gap-4 leading-relaxed">
+          {BIODIVERSITY_WHY.paragraphs.map((paragraph) => (
+            <p key={paragraph}>{paragraph}</p>
+          ))}
+        </div>
+      </Section>
+      <HowItIsBuilt {...BIODIVERSITY_BUILD} />
     </>
   );
 }

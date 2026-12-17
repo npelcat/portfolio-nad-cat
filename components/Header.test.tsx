@@ -50,6 +50,7 @@ describe("Header", () => {
       "/#skills",
       "/#contact",
       "/energie",
+      "/biodiversite",
     ]);
   });
 
@@ -59,6 +60,14 @@ describe("Header", () => {
     const current = screen.getAllByRole("link", { current: "page" });
 
     expect(current.map((link) => link.textContent)).toEqual(["Live énergie"]);
+  });
+
+  it("marks the biodiversity link as the current page on /biodiversite only", () => {
+    renderOn("/biodiversite");
+
+    const current = screen.getAllByRole("link", { current: "page" });
+
+    expect(current.map((link) => link.textContent)).toEqual(["Biodiversité"]);
   });
 
   it("marks no link as current on the home page", () => {
@@ -83,6 +92,7 @@ describe("Header", () => {
       "/#skills",
       "/#contact",
       "/energie",
+      "/biodiversite",
     ]);
     expect(menu.getByRole("link", { current: "page" }).textContent).toBe(
       "Live énergie",
@@ -90,7 +100,7 @@ describe("Header", () => {
   });
 
   // The header stays mounted between pages, so the links must close the menu themselves.
-  it.each(["Projets", "Live énergie"])(
+  it.each(["Projets", "Live énergie", "Biodiversité"])(
     "closes the mobile menu after a click on '%s'",
     (name) => {
       document.addEventListener("click", stopNavigation);

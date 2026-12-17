@@ -99,6 +99,29 @@ describe("BiodiversityOverview", () => {
     );
   });
 
+  it("loads only the first photo eagerly, even when the first species has none", () => {
+    renderGroups([
+      {
+        key: "oiseaux",
+        label: "Oiseaux",
+        species: [
+          makeSpecies({ taxonId: 1, name: "Pigeon biset", photo: null }),
+          makeSpecies({ taxonId: 2, name: "Corneille noire" }),
+        ],
+      },
+      { key: "plantes", label: "Plantes", species: [makeSpecies({ taxonId: 3, name: "Lierre" })] },
+    ]);
+
+    const loading = screen
+      .getAllByRole("img")
+      .map((img) => [img.getAttribute("alt"), img.getAttribute("loading")]);
+
+    expect(loading).toEqual([
+      ["Corneille noire", "eager"],
+      ["Lierre", "lazy"],
+    ]);
+  });
+
   it("shows a hidden icon instead of a photo when there is none", () => {
     renderOneSpecies(makeSpecies({ photo: null }));
 

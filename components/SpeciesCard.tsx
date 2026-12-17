@@ -21,7 +21,13 @@ function formatObservations(count: number) {
   return `${formatInteger(count)} observation${count > 1 ? "s" : ""}`;
 }
 
-export default function SpeciesCard({ species }: { species: SpeciesCardData }) {
+type SpeciesCardProps = {
+  species: SpeciesCardData;
+  // The first photo is likely in the first screen: loading it lazily would show it later.
+  isFirstPhoto?: boolean;
+};
+
+export default function SpeciesCard({ species, isFirstPhoto = false }: SpeciesCardProps) {
   const { name, scientificName, count, photo, taxonId } = species;
 
   return (
@@ -30,7 +36,14 @@ export default function SpeciesCard({ species }: { species: SpeciesCardData }) {
         <figure>
           <div className="relative aspect-[4/3] bg-line">
             {/* Unoptimized: iNaturalist already serves a medium size photo. */}
-            <Image src={photo.url} alt={name} fill unoptimized className="object-cover" />
+            <Image
+              src={photo.url}
+              alt={name}
+              fill
+              unoptimized
+              loading={isFirstPhoto ? "eager" : "lazy"}
+              className="object-cover"
+            />
           </div>
           <figcaption className="px-4 pt-3 text-xs leading-relaxed text-fg-muted">
             {photo.credit}. Licence :{" "}

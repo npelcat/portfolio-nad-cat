@@ -20,8 +20,8 @@ export default function PageHighlight({
   isLive = false,
 }: PageHighlightProps) {
   return (
-    <div className="mb-12 flex flex-col gap-6 rounded-lg border border-line bg-surface p-6 md:flex-row md:items-end md:justify-between md:p-8">
-      <div className="max-w-2xl">
+    <div className="flex flex-col justify-between gap-6 rounded-lg border border-line bg-surface p-6 md:p-8">
+      <div>
         <p className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-accent">
           <span
             className={`h-2 w-2 rounded-full bg-accent ${isLive ? "animate-pulse-dot" : ""}`}
@@ -38,7 +38,7 @@ export default function PageHighlight({
       </div>
       <Link
         href={href}
-        className="inline-flex shrink-0 items-center gap-2 self-start text-sm font-medium text-accent underline-offset-4 hover:underline md:self-auto"
+        className="inline-flex items-center gap-2 self-start text-sm font-medium text-accent underline-offset-4 hover:underline"
       >
         {linkLabel}
         <ArrowRight className="h-4 w-4" aria-hidden="true" />

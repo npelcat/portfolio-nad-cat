@@ -47,6 +47,9 @@ export default function BiodiversityOverview({ result }: { result: BiodiversityR
   }
 
   const { commune, groups } = result;
+  const firstPhotoTaxonId = groups
+    .flatMap((group) => group.species)
+    .find((species) => species.photo)?.taxonId;
 
   return (
     <>
@@ -65,7 +68,10 @@ export default function BiodiversityOverview({ result }: { result: BiodiversityR
             <ul className="grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
               {group.species.map((species) => (
                 <li key={species.taxonId}>
-                  <SpeciesCard species={species} />
+                  <SpeciesCard
+                    species={species}
+                    isFirstPhoto={species.taxonId === firstPhotoTaxonId}
+                  />
                 </li>
               ))}
             </ul>

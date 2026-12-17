@@ -15,7 +15,11 @@ const navItems = [
   { name: "Contact", href: "/#contact" },
 ];
 
-const LIVE_PAGE = { name: "Live énergie", href: "/energie" };
+// Pages of their own, not sections of the home page.
+const pages = [
+  { name: "Live énergie", href: "/energie", isLive: true },
+  { name: "Biodiversité", href: "/biodiversite", isLive: false },
+];
 
 export default function Header() {
   const pathname = usePathname();
@@ -58,17 +62,21 @@ export default function Header() {
   // so every link closes the mobile menu itself.
   const closeMenu = () => setIsMobileMenuOpen(false);
 
-  const liveLink = (className: string) => (
-    <Link
-      href={LIVE_PAGE.href}
-      aria-current={pathname === LIVE_PAGE.href ? "page" : undefined}
-      onClick={closeMenu}
-      className={`flex items-center gap-2 aria-[current=page]:text-fg ${className}`}
-    >
-      <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
-      {LIVE_PAGE.name}
-    </Link>
-  );
+  const pageLinks = (className: string) =>
+    pages.map((page) => (
+      <Link
+        key={page.href}
+        href={page.href}
+        aria-current={pathname === page.href ? "page" : undefined}
+        onClick={closeMenu}
+        className={`flex items-center gap-2 aria-[current=page]:text-fg ${className}`}
+      >
+        {page.isLive && (
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
+        )}
+        {page.name}
+      </Link>
+    ));
 
   // Both icons are rendered and CSS shows the right one, so server and client HTML match.
   const themeButton = (
@@ -102,7 +110,7 @@ export default function Header() {
             {PROFILE.name}
           </Link>
 
-          <div className="hidden items-center gap-8 md:flex">
+          <div className="hidden items-center gap-8 lg:flex">
             {navItems.map((item) => (
               <Link
                 key={item.name}
@@ -112,11 +120,11 @@ export default function Header() {
                 {item.name}
               </Link>
             ))}
-            {liveLink("text-sm text-fg-muted transition-colors hover:text-fg")}
+            {pageLinks("text-sm text-fg-muted transition-colors hover:text-fg")}
             {themeButton}
           </div>
 
-          <div className="flex items-center gap-1 md:hidden">
+          <div className="flex items-center gap-1 lg:hidden">
             {themeButton}
             <button
               onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -135,7 +143,7 @@ export default function Header() {
         </div>
 
         {isMobileMenuOpen && (
-          <div id="mobile-menu" className="container-page pb-4 md:hidden">
+          <div id="mobile-menu" className="container-page pb-4 lg:hidden">
             {navItems.map((item) => (
               <Link
                 key={item.name}
@@ -146,7 +154,9 @@ export default function Header() {
                 {item.name}
               </Link>
             ))}
-            {liveLink("py-3 text-fg-muted transition-colors hover:text-fg")}
+            {pageLinks(
+              "border-b border-line py-3 text-fg-muted transition-colors last:border-b-0 hover:text-fg",
+            )}
           </div>
         )}
       </nav>

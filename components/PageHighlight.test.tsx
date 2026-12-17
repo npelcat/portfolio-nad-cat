@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { BIODIVERSITY_HIGHLIGHT } from "@/content/biodiversity";
 import { ENERGY_HIGHLIGHT } from "@/content/energy";
 import PageHighlight from "./PageHighlight";
 
@@ -27,12 +28,20 @@ describe("PageHighlight", () => {
     screen.getByRole("heading", { name: "Électricité en France, en direct" });
   });
 
+  it("links to the biodiversity page", () => {
+    render(<PageHighlight {...BIODIVERSITY_HIGHLIGHT} />);
+
+    const link = screen.getByRole("link", { name: "Voir les espèces" });
+
+    expect(link.getAttribute("href")).toBe("/biodiversite");
+  });
+
   it("makes the dot pulse only for a live page", () => {
     const live = render(<PageHighlight {...ENERGY_HIGHLIGHT} />);
     expect(isPulsing(live.container)).toBe(true);
     cleanup();
 
-    const notLive = render(<PageHighlight {...ENERGY_HIGHLIGHT} isLive={false} />);
+    const notLive = render(<PageHighlight {...BIODIVERSITY_HIGHLIGHT} />);
     expect(isPulsing(notLive.container)).toBe(false);
   });
 });
