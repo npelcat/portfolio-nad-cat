@@ -6,6 +6,7 @@ import {
   searchCommunes,
   toLatLng,
 } from "./communes";
+import { DEFAULT_COMMUNE } from "@/content/biodiversity";
 import parisResponse from "./__fixtures__/geo-paris.json";
 
 // Real answer of geo.api.gouv.fr for code 2A004.
@@ -54,39 +55,32 @@ describe("communes API calls", () => {
   });
 
   describe("getCommune", () => {
-    it("returns the commune with its center as lat/lng, cached for 6 hours", async () => {
-      fetchMock.mockResolvedValue(jsonResponse(parisResponse));
+    it("returns Paris without calling the API", async () => {
+      expect(await getCommune("75056")).toEqual({ ok: true, data: DEFAULT_COMMUNE });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
 
-      const result = await getCommune("75056");
+    it("returns the commune with its center as lat/lng, cached for 6 hours", async () => {
+      fetchMock.mockResolvedValue(jsonResponse(ajaccioResponse));
+
+      const result = await getCommune("2A004");
 
       expect(result).toEqual({
         ok: true,
         data: {
-          name: "Paris",
-          code: "75056",
-          center: { lat: 48.8589, lng: 2.347 },
-          department: { code: "75", name: "Paris" },
+          name: "Ajaccio",
+          code: "2A004",
+          center: { lat: 41.9228, lng: 8.7058 },
+          department: { code: "2A", name: "Corse-du-Sud" },
         },
       });
       expect(fetchMock).toHaveBeenCalledWith(
-        communeByCodeUrl("75056"),
+        communeByCodeUrl("2A004"),
         expect.objectContaining({
           next: { revalidate: 21600 },
           signal: expect.any(AbortSignal),
         }),
       );
-    });
-
-    it("accepts a Corsican code", async () => {
-      fetchMock.mockResolvedValue(jsonResponse(ajaccioResponse));
-
-      const result = await getCommune("2A004");
-
-      expect(fetchMock).toHaveBeenCalledWith(communeByCodeUrl("2A004"), expect.anything());
-      expect(result).toMatchObject({
-        ok: true,
-        data: { name: "Ajaccio", department: { code: "2A", name: "Corse-du-Sud" } },
-      });
     });
 
     it("accepts a commune without department", async () => {
@@ -116,7 +110,7 @@ describe("communes API calls", () => {
     it("returns 'network' when fetch fails", async () => {
       fetchMock.mockRejectedValue(new TypeError("fetch failed"));
 
-      expect(await getCommune("75056")).toEqual({ ok: false, reason: "network" });
+      expect(await getCommune("2A004")).toEqual({ ok: false, reason: "network" });
     });
 
     it("returns 'timeout' when the request takes too long", async () => {
@@ -124,19 +118,19 @@ describe("communes API calls", () => {
         new DOMException("The operation timed out.", "TimeoutError"),
       );
 
-      expect(await getCommune("75056")).toEqual({ ok: false, reason: "timeout" });
+      expect(await getCommune("2A004")).toEqual({ ok: false, reason: "timeout" });
     });
 
     it("returns 'http' for a 500 status", async () => {
       fetchMock.mockResolvedValue(jsonResponse({}, 500));
 
-      expect(await getCommune("75056")).toEqual({ ok: false, reason: "http" });
+      expect(await getCommune("2A004")).toEqual({ ok: false, reason: "http" });
     });
 
     it("returns 'invalid' when the center is missing", async () => {
-      fetchMock.mockResolvedValue(jsonResponse([{ nom: "Paris", code: "75056" }]));
+      fetchMock.mockResolvedValue(jsonResponse([{ nom: "Ajaccio", code: "2A004" }]));
 
-      expect(await getCommune("75056")).toEqual({ ok: false, reason: "invalid" });
+      expect(await getCommune("2A004")).toEqual({ ok: false, reason: "invalid" });
     });
   });
 

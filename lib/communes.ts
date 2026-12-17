@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DEFAULT_COMMUNE } from "@/content/biodiversity";
 import { fetchJson, type FetchFailure, type FetchResult } from "./fetch-json";
 
 export type LatLng = { lat: number; lng: number };
@@ -87,6 +88,7 @@ export async function getCommune(
   if (!communeCodeSchema.safeParse(code).success) {
     return { ok: false, reason: "not-found" };
   }
+  if (code === DEFAULT_COMMUNE.code) return { ok: true, data: DEFAULT_COMMUNE };
 
   const result = await requestCommunes(communeByCodeUrl(code));
   if (!result.ok) return result;
