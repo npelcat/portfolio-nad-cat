@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { fetchJson, type FetchFailure, type FetchResult } from "./fetch-json";
 
 // Production sources shown on the page. The percentages use the sum of these
 // sources: pumping (a consumption), cross-border exchanges and batteries are left out.
@@ -137,80 +138,46 @@ const query = new URLSearchParams({
 
 export const ECO2MIX_URL = `${API_URL}?${query}`;
 
-export type Eco2mixFailure = "network" | "timeout" | "http" | "invalid" | "empty";
+export type Eco2mixFailure = FetchFailure | "empty";
 
 export type Eco2mixData = {
   snapshot: Eco2mixSnapshot;
   series: ConsumptionPoint[];
 };
 
-export type Eco2mixResult =
-  | { ok: true; data: Eco2mixData }
-  | { ok: false; reason: Eco2mixFailure };
-
-function fail(reason: Eco2mixFailure, detail?: unknown): Eco2mixResult {
-  const message = `eco2mix fetch failed (${reason})`;
-  if (detail === undefined) {
-    console.error(message);
-  } else {
-    console.error(`${message}:`, detail);
-  }
-  return { ok: false, reason };
-}
-
-function isTimeout(error: unknown) {
-  return error instanceof DOMException && error.name === "TimeoutError";
-}
+export type Eco2mixResult = FetchResult<Eco2mixData, Eco2mixFailure>;
 
 async function requestData(
-  cacheOptions: RequestInit,
+  cacheSeconds: number | "no-store",
   timeoutMs: number,
 ): Promise<Eco2mixResult> {
-  let response: Response;
-  try {
-    response = await fetch(ECO2MIX_URL, {
-      ...cacheOptions,
-      signal: AbortSignal.timeout(timeoutMs),
-    });
-  } catch (error) {
-    return fail(isTimeout(error) ? "timeout" : "network", error);
+  const result = await fetchJson(ECO2MIX_URL, responseSchema, {
+    cacheSeconds,
+    timeoutMs,
+  });
+  if (!result.ok) return result;
+
+  const snapshot = toSnapshot(result.data.results);
+  if (!snapshot) {
+    console.error("eco2mix fetch failed (empty)");
+    return { ok: false, reason: "empty" };
   }
-
-  if (!response.ok) return fail("http", response.status);
-
-  let body: unknown;
-  try {
-    body = await response.json();
-  } catch (error) {
-    // The timeout also covers reading the body.
-    return fail(isTimeout(error) ? "timeout" : "invalid", error);
-  }
-
-  const parsed = responseSchema.safeParse(body);
-  if (!parsed.success) return fail("invalid", z.prettifyError(parsed.error));
-
-  const snapshot = toSnapshot(parsed.data.results);
-  if (!snapshot) return fail("empty");
 
   return {
     ok: true,
-    data: { snapshot, series: toDaySeries(parsed.data.results) },
+    data: { snapshot, series: toDaySeries(result.data.results) },
   };
 }
 
 // Never throws: the page must render even when the API is down.
 export async function getEco2mixData(now: Date): Promise<Eco2mixResult> {
-  const cached = await requestData(
-    { next: { revalidate: REVALIDATE_SECONDS } },
-    TIMEOUT_MS,
-  );
+  const cached = await requestData(REVALIDATE_SECONDS, TIMEOUT_MS);
   if (!cached.ok || getDelayHours(cached.data.snapshot.measuredAt, now) === null) {
     return cached;
   }
 
   // After a quiet period, the cache serves an old entry while it refreshes in
   // the background. Ask RTE directly, so a delay shown on the page is a real one.
-  // "no-store" neither reads nor overwrites the cached entry.
-  const fresh = await requestData({ cache: "no-store" }, RETRY_TIMEOUT_MS);
+  const fresh = await requestData("no-store", RETRY_TIMEOUT_MS);
   return fresh.ok ? fresh : cached;
 }
